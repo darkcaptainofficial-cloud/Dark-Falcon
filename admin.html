@@ -1,86 +1,78 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DC Store | Seller Dashboard</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DARK FALCON | Admin</title>
+<link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="admin.js" defer></script>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f3f7f4;color:#203328}
-header{background:#08783e;color:white;padding:18px 6%;display:flex;justify-content:space-between;align-items:center}
-h1{font-size:24px;margin:0}.wrap{max-width:1050px;margin:30px auto;padding:0 16px}
-.panel{background:white;border-radius:14px;padding:22px;margin:18px 0;box-shadow:0 5px 20px #0000000c}
-input,textarea,select{width:100%;padding:12px;margin:7px 0 14px;border:1px solid #ccd8cf;border-radius:8px;font:inherit}
-button{border:0;border-radius:8px;background:#08783e;color:white;padding:12px 18px;font-weight:bold;cursor:pointer}
-button.secondary{background:#53645a}button.danger{background:#b83232}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
-.product{border:1px solid #e5ebe6;border-radius:10px;padding:12px}.product img{width:100%;height:150px;object-fit:cover;border-radius:8px}
-.muted{color:#65736a;font-size:14px}#status{margin:10px 0;color:#08783e;font-weight:bold}.hidden{display:none}
-</style></head>
-<body>
-<header><h1>DC STORE — Seller Dashboard</h1><button id="logoutBtn" class="secondary hidden">Logout</button></header>
-<main class="wrap">
-<div id="status"></div>
-<section id="loginPanel" class="panel" style="max-width:430px;margin:45px auto">
-<h2>Owner Login</h2><p class="muted">Use the owner email and password created in Supabase Authentication.</p>
-<label>Email / Username</label><input id="email" type="email" autocomplete="username" placeholder="Owner email">
-<label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password">
-<button id="loginBtn">Login</button>
-</section>
-<section id="dashboard" class="hidden">
-<div class="panel"><h2 id="formTitle">Add New Product</h2>
-<form id="productForm">
-<label>Product name</label><input id="pname" required placeholder="e.g. Samba Rice | සම්බා සහල්">
-<label>Description</label><textarea id="pdesc" rows="2" placeholder="Product details"></textarea>
-<div class="grid"><div><label>Price (Rs.)</label><input id="price" type="number" min="0" step="0.01" required></div>
-<div><label>Category</label><input id="category" required placeholder="Rice, Vegetables, Drinks..."></div>
-<div><label>Stock quantity</label><input id="stock" type="number" min="0" value="1" required></div></div>
-<label>Product photo</label><input id="photo" type="file" accept="image/*" required>
-<button type="submit" id="saveBtn">Upload Product</button> <button type="button" class="secondary hidden" id="cancelEdit">Cancel Edit</button>
-</form></div>
-<div class="panel"><h2>Customer Orders</h2><p class="muted">Website orders saved in Supabase appear here.</p><div id="orders">Loading orders...</div></div>
-<div class="panel"><h2>Products</h2><div id="products" class="grid"></div></div>
-</section></main>
-<script>
-const SUPABASE_URL = "https://hzkvkljlfzyygaottcrv.supabase.co";
-const SUPABASE_KEY = "sb_publishable_2_vKSbZnPltBT5moHtWhoA_Bp9tug_U";
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const $ = id => document.getElementById(id);
-let editingId=null;
-function say(message){$("status").textContent=message}
-function showDashboard(user){$("loginPanel").classList.add("hidden");$("dashboard").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");loadProducts();loadOrders()}
-async function checkSession(){const {data:{session}}=await db.auth.getSession();if(session)showDashboard(session.user)}
-$("loginBtn").onclick=async()=>{say("Logging in...");const {error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error){say("Login failed: "+error.message);return}say("Login successful");showDashboard()};
-$("logoutBtn").onclick=async()=>{await db.auth.signOut();$("dashboard").classList.add("hidden");$("loginPanel").classList.remove("hidden");$("logoutBtn").classList.add("hidden");say("Logged out")};
-$("productForm").onsubmit=async e=>{e.preventDefault();const file=$("photo").files[0];if(!editingId&&!file){say("Please choose a product photo.");return}
-let publicUrl=null;
-if(file){say("Uploading product photo...");const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");const path=Date.now()+"-"+safeName;
-const upload=await db.storage.from("product-images").upload(path,file,{upsert:false});
-if(upload.error){say("Photo upload failed: "+upload.error.message);return}
-publicUrl=db.storage.from("product-images").getPublicUrl(path).data.publicUrl;}
-const record={name:$("pname").value.trim(),description:$("pdesc").value.trim(),price:Number($("price").value),category:$("category").value.trim(),stock:Number($("stock").value)};
-if(publicUrl)record.image_url=publicUrl;
-const result=editingId?await db.from("products").update(record).eq("id",editingId):await db.from("products").insert({...record,image_url:publicUrl});
-const error=result.error;
-if(error){say("Product save failed: "+error.message);return}
-$("productForm").reset();$("stock").value=1;editingId=null;$("photo").required=true;$("formTitle").textContent="Add New Product";$("saveBtn").textContent="Upload Product";$("cancelEdit").classList.add("hidden");say("Product saved successfully!");loadProducts()};
-async function loadProducts(){const {data,error}=await db.from("products").select("*").order("created_at",{ascending:false});if(error){$("products").textContent="Could not load products: "+error.message;return}
-$("products").innerHTML=data.map(p=>'<article class="product">'+(p.image_url?'<img src="'+escapeHtml(p.image_url)+'" alt="">':'')+'<h3>'+escapeHtml(p.name)+'</h3><p>Rs. '+Number(p.price).toFixed(2)+'</p><p class="muted">'+escapeHtml(p.category||"")+' · Stock: '+Number(p.stock||0)+'</p><button onclick="editProduct('+Number(p.id)+')">Edit</button> <button class="danger" onclick="deleteProduct('+Number(p.id)+')">Delete</button></article>').join("")||"<p>No products added yet.</p>"}
-
-async function loadOrders(){
- const box=$("orders"); box.textContent="Loading orders...";
- const {data,error}=await db.from("orders").select("*").order("created_at",{ascending:false}).limit(100);
- if(error){box.textContent="Could not load orders: "+error.message;return}
- if(!data||!data.length){box.textContent="No website orders yet.";return}
- box.innerHTML=data.map(o=>{
-  const items=Array.isArray(o.items)?o.items.map(i=>escapeHtml(i.name||i.product_name||"Item")+" × "+Number(i.quantity||i.qty||1)).join("<br>"):escapeHtml(JSON.stringify(o.items||{}));
-  const date=o.created_at?new Date(o.created_at).toLocaleString():"";
-  return '<article class="product"><h3>Order #'+escapeHtml(o.id)+'</h3><p><b>'+escapeHtml(o.customer_name||"Customer")+'</b></p><p>'+escapeHtml(o.customer_phone||"")+'</p><p>'+escapeHtml(o.customer_address||"")+'</p><p>'+items+'</p><p><b>Total: Rs. '+Number(o.total||0).toFixed(2)+'</b></p><p class="muted">Status: '+escapeHtml(o.status||"Pending")+' · '+escapeHtml(date)+'</p></article>';
- }).join("");
+.admin-wrap { max-width:950px; margin:50px auto; padding:20px; }
+.admin-form { display:grid; gap:13px; margin:25px 0; }
+.admin-form input,.admin-form textarea,.admin-form select {
+  width:100%; padding:14px; background:#10151e;
+  border:1px solid #263446; color:white;
 }
-function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-async function editProduct(id){const {data,error}=await db.from("products").select("*").eq("id",id).single();if(error){say("Could not open product: "+error.message);return}
-editingId=id;$("pname").value=data.name||"";$("pdesc").value=data.description||"";$("price").value=data.price;$("category").value=data.category||"";$("stock").value=data.stock??0;$("photo").required=false;$("formTitle").textContent="Edit Product";$("saveBtn").textContent="Save Changes";$("cancelEdit").classList.remove("hidden");window.scrollTo({top:0,behavior:"smooth"});}
-$("cancelEdit").onclick=()=>{$("productForm").reset();editingId=null;$("stock").value=1;$("photo").required=true;$("formTitle").textContent="Add New Product";$("saveBtn").textContent="Upload Product";$("cancelEdit").classList.add("hidden");say("Edit cancelled");};
-async function deleteProduct(id){if(!confirm("Delete this product?"))return;const {error}=await db.from("products").delete().eq("id",id);if(error){say("Delete failed: "+error.message);return}say("Product deleted");loadProducts()}
-checkSession();
-</script></body></html>
+.admin-product { padding:15px; border:1px solid #263446;
+  margin:10px 0; display:flex; justify-content:space-between; gap:10px; }
+.admin-product button { padding:8px; }
+.admin-section { margin:40px 0; }
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html" class="logo">DARK<span>FALCON</span></a>
+  <a href="index.html">VIEW STORE</a>
+</header>
+
+<main class="admin-wrap">
+  <p class="eyebrow">CONTROL CENTER</p>
+  <h2>ADMIN PANEL</h2>
+
+  <section id="loginSection" class="admin-section">
+    <h3>Admin Login</h3>
+    <form id="loginForm" class="admin-form">
+      <input id="email" type="email" placeholder="Admin Email" required>
+      <input id="password" type="password" placeholder="Password" required>
+      <button class="main-btn">LOGIN</button>
+    </form>
+  </section>
+
+  <section id="dashboard" hidden>
+    <button class="main-btn" id="logoutBtn">LOGOUT</button>
+
+    <div class="admin-section">
+      <h3>Add / Edit Product</h3>
+      <form id="productForm" class="admin-form">
+        <input id="productName" placeholder="Product Name" required>
+        <textarea id="productDescription" placeholder="Description"></textarea>
+        <input id="productPrice" type="number" min="0" placeholder="Price" required>
+        <select id="productCategory">
+          <option>T-Shirts</option>
+          <option>Hoodies</option>
+          <option>Pants</option>
+          <option>Accessories</option>
+        </select>
+        <input id="productImage" type="url" placeholder="Image URL">
+        <input id="productStock" type="number" min="0" placeholder="Stock" required>
+        <button class="main-btn">SAVE PRODUCT</button>
+        <button type="button" id="cancelEdit" hidden>CANCEL EDIT</button>
+      </form>
+    </div>
+
+    <div class="admin-section">
+      <h3>Products</h3>
+      <div id="adminProducts"></div>
+    </div>
+
+    <div class="admin-section">
+      <h3>Customer Orders</h3>
+      <div id="adminOrders"></div>
+    </div>
+  </section>
+</main>
+</body>
+</html>
